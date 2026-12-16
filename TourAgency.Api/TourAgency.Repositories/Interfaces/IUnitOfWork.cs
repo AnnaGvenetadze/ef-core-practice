@@ -1,6 +1,6 @@
 ﻿namespace TourAgency.Repositories.Interfaces;
 
-public interface IUnitOfWork : IDisposable
+public interface IUnitOfWork
 {
     ICityRepository CityRepository { get; }
     ICountryRepository CountryRepository { get; }
@@ -9,6 +9,8 @@ public interface IUnitOfWork : IDisposable
     ITouristRepository TouristRepository { get; }
     ITouristTourRepository TouristTourRepository { get; }
     ITourRepository TourRepository { get; }
+    IExtraServiceRepository ExtraServiceRepository { get; }
+    ITourExtraServiceRepository TourExtraServiceRepository { get; }
 
     int SaveChanges();
     void BeginTransaction();

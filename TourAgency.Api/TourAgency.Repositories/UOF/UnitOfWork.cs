@@ -4,7 +4,7 @@ using TourAgency.Repositories.Repositories;
 
 namespace TourAgency.Repositories.UOF;
 
-internal sealed class UnitOfWork : IUnitOfWork
+internal sealed class UnitOfWork : IUnitOfWork, IDisposable
 {
     private readonly TourAgencyDbContext _dbContext;
     private IDbContextTransaction? _transaction;
@@ -17,6 +17,8 @@ internal sealed class UnitOfWork : IUnitOfWork
     private readonly Lazy<TouristRepository> _touristRepository;
     private readonly Lazy<TouristTourRepository> _touristTourRepository;
     private readonly Lazy<TourRepository> _tourRepository;
+    private readonly Lazy<TourExtraServiceRepository> _tourExtraServiceRepository;
+    private readonly Lazy<ExtraServiceRepository> _extraServiceRepository;
 
     public UnitOfWork(TourAgencyDbContext dbContext)
     {
@@ -27,7 +29,10 @@ internal sealed class UnitOfWork : IUnitOfWork
         _tourCityRepository = new Lazy<TourCityRepository>(() => new TourCityRepository(dbContext));
         _touristRepository = new Lazy<TouristRepository>(() => new TouristRepository(dbContext));
         _touristTourRepository = new Lazy<TouristTourRepository>(() => new TouristTourRepository(dbContext));
-        _tourRepository = new Lazy<TourRepository>(()=> new TourRepository(dbContext));
+        _tourRepository = new Lazy<TourRepository>(() => new TourRepository(dbContext));
+        _tourRepository = new Lazy<TourRepository>(() => new TourRepository(dbContext));
+        _extraServiceRepository = new Lazy<ExtraServiceRepository>(() => new ExtraServiceRepository(dbContext));
+        _tourExtraServiceRepository = new Lazy<TourExtraServiceRepository>(() => new TourExtraServiceRepository(dbContext));
     }
 
     private T GetRepository<T>(Lazy<T> repository) where T : class
@@ -43,6 +48,8 @@ internal sealed class UnitOfWork : IUnitOfWork
     public ITouristRepository TouristRepository => GetRepository(_touristRepository);
     public ITouristTourRepository TouristTourRepository => GetRepository(_touristTourRepository);
     public ITourRepository TourRepository => GetRepository(_tourRepository);
+    public ITourExtraServiceRepository TourExtraServiceRepository => GetRepository(_tourExtraServiceRepository);
+    public IExtraServiceRepository ExtraServiceRepository => GetRepository(_extraServiceRepository);
 
     public int SaveChanges()
     {
@@ -100,7 +107,6 @@ internal sealed class UnitOfWork : IUnitOfWork
 
         _transaction?.Dispose();
         _transaction = null;
-        _dbContext.Dispose();
         _disposed = true;
     }
 
