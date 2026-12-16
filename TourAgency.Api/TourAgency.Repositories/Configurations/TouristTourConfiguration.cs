@@ -9,7 +9,12 @@ public class TouristTourConfiguration : IEntityTypeConfiguration<TouristTour>
     public void Configure(EntityTypeBuilder<TouristTour> e)
     {
         e.HasKey(x => x.TripId);
-        e.Property(x => x.DepartureDate).HasColumnType("date");
-        e.Property(x => x.ArrivalDate).HasColumnType("date");
+
+        e.ToTable("TouristTours", t =>
+        {
+            t.HasCheckConstraint(
+                "CK_TouristTours_Dates",
+                "[ArrivalDate] >= [DepartureDate]");
+        });
     }
 }

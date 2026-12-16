@@ -9,8 +9,19 @@ public class HotelConfiguration : IEntityTypeConfiguration<Hotel>
     public void Configure(EntityTypeBuilder<Hotel> e)
     {
         e.HasKey(x => x.HotelId);
-        e.Property(x => x.HotelName).IsRequired().HasMaxLength(100);
-        e.Property(x => x.ExtraServices).HasMaxLength(500);
-        e.Property(x => x.PricePerDay).HasPrecision(10, 2);
+        e.Property(x => x.HotelName).HasMaxLength(100);
+        e.Property(x => x.PricePerDay).HasColumnType("money");
+        e.Property(x => x.MealsIncluded).HasDefaultValue(true);
+
+        e.ToTable("Hotels", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_Hotels_Stars",
+                "[Stars] BETWEEN 1 AND 5");
+
+            table.HasCheckConstraint(
+                "CK_Hotels_PricePerDay",
+                "[PricePerDay] >= 0");
+        });
     }
 }

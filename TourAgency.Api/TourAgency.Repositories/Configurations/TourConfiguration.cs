@@ -12,6 +12,17 @@ public class TourConfiguration : IEntityTypeConfiguration<Tour>
         e.Property(x => x.TourName).IsRequired().HasMaxLength(150);
         e.Property(x => x.TourCode).IsRequired().HasMaxLength(5).IsFixedLength().IsUnicode(false);
         e.HasIndex(x => x.TourCode).IsUnique();
-        e.Property(x => x.TotalPrice).HasPrecision(10, 2);
+        e.Property(x => x.TotalPrice).HasColumnType("money");
+
+        e.ToTable("Tours", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_Tours_Dates",
+                "[EndDate] >= [StartDate]");
+
+            table.HasCheckConstraint(
+                "CK_Tours_MaxParticipants",
+                "[MaxParticipants] > 0");
+        });
     }
 }

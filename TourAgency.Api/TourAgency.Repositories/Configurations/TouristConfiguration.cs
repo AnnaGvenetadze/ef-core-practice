@@ -14,6 +14,6 @@ public class TouristConfiguration : IEntityTypeConfiguration<Tourist>
         e.Property(x => x.PersonalNumber).IsRequired().HasMaxLength(11).IsFixedLength().IsUnicode(false);
         e.HasIndex(x => x.PersonalNumber).IsUnique();
         e.Property(x => x.Phone).IsRequired().HasMaxLength(30);
-        e.Property(x => x.BirthDate).HasColumnType("date");
+        e.HasIndex(x => x.Phone).IsUnique();
     }
 }

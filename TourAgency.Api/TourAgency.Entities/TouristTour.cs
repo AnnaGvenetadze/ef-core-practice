@@ -9,6 +9,6 @@ public class TouristTour
     public int TourId { get; set; }
     public Tour Tour { get; set; } = null!;
 
-    public DateTime DepartureDate { get; set; }
-    public DateTime ArrivalDate { get; set; }
+    public DateOnly DepartureDate { get; set; }
+    public DateOnly ArrivalDate { get; set; }
 }

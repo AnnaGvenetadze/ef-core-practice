@@ -10,4 +10,5 @@ public class TourCity
     public int HotelId { get; set; }
     public Hotel Hotel { get; set; } = null!;
     public int Days { get; set; }
+    public int VisitOrder { get; set; }
 }
