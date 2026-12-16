@@ -1,0 +1,112 @@
+﻿using Microsoft.EntityFrameworkCore.Storage;
+using TourAgency.Repositories.Interfaces;
+using TourAgency.Repositories.Repositories;
+
+namespace TourAgency.Repositories.UOF;
+
+internal sealed class UnitOfWork : IUnitOfWork
+{
+    private readonly TourAgencyDbContext _dbContext;
+    private IDbContextTransaction? _transaction;
+    private bool _disposed = false;
+
+    private readonly Lazy<CityRepository> _cityRepository;
+    private readonly Lazy<CountryRepository> _countryRepository;
+    private readonly Lazy<HotelRepository> _hotelRepository;
+    private readonly Lazy<TourCityRepository> _tourCityRepository;
+    private readonly Lazy<TouristRepository> _touristRepository;
+    private readonly Lazy<TouristTourRepository> _touristTourRepository;
+    private readonly Lazy<TourRepository> _tourRepository;
+
+    public UnitOfWork(TourAgencyDbContext dbContext)
+    {
+        _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _cityRepository = new Lazy<CityRepository>(() => new CityRepository(dbContext));
+        _countryRepository = new Lazy<CountryRepository>(() => new CountryRepository(dbContext));
+        _hotelRepository = new Lazy<HotelRepository>(() => new HotelRepository(dbContext));
+        _tourCityRepository = new Lazy<TourCityRepository>(() => new TourCityRepository(dbContext));
+        _touristRepository = new Lazy<TouristRepository>(() => new TouristRepository(dbContext));
+        _touristTourRepository = new Lazy<TouristTourRepository>(() => new TouristTourRepository(dbContext));
+        _tourRepository = new Lazy<TourRepository>(()=> new TourRepository(dbContext));
+    }
+
+    private T GetRepository<T>(Lazy<T> repository) where T : class
+    {
+        ThrowIfDisposed();
+        return repository.Value;
+    }
+
+    public ICityRepository CityRepository => GetRepository(_cityRepository);
+    public ICountryRepository CountryRepository => GetRepository(_countryRepository);
+    public IHotelRepository HotelRepository => GetRepository(_hotelRepository);
+    public ITourCityRepository TourCityRepository => GetRepository(_tourCityRepository);
+    public ITouristRepository TouristRepository => GetRepository(_touristRepository);
+    public ITouristTourRepository TouristTourRepository => GetRepository(_touristTourRepository);
+    public ITourRepository TourRepository => GetRepository(_tourRepository);
+
+    public int SaveChanges()
+    {
+        ThrowIfDisposed();
+        return _dbContext.SaveChanges();
+    }
+
+    public void BeginTransaction()
+    {
+        ThrowIfDisposed();
+        if (_transaction != null)
+            throw new InvalidOperationException("A transaction is already in progress.");
+
+        _transaction = _dbContext.Database.BeginTransaction();
+    }
+
+    public void Commit()
+    {
+        ThrowIfDisposed();
+        if (_transaction == null)
+            throw new InvalidOperationException("No transaction in progress.");
+
+        try
+        {
+            _dbContext.SaveChanges();
+            _transaction.Commit();
+        }
+        catch
+        {
+            _transaction.Rollback();
+            throw;
+        }
+        finally
+        {
+            _transaction.Dispose();
+            _transaction = null;
+        }
+    }
+
+    public void Rollback()
+    {
+        ThrowIfDisposed();
+        if (_transaction == null)
+            return;
+
+        _transaction.Rollback();
+        _transaction.Dispose();
+        _transaction = null;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _transaction?.Dispose();
+        _transaction = null;
+        _dbContext.Dispose();
+        _disposed = true;
+    }
+
+    private void ThrowIfDisposed()
+    {
+        if (_disposed)
+            throw new ObjectDisposedException(nameof(UnitOfWork));
+    }
+}
