@@ -6,10 +6,9 @@ namespace TourAgency.Repositories.UOF;
 
 internal sealed class UnitOfWork : IUnitOfWork, IDisposable
 {
+    private readonly UnitOfWorkState _uowState = new();
     private readonly TourAgencyDbContext _dbContext;
     private IDbContextTransaction? _transaction;
-    private bool _disposed = false;
-
     private readonly Lazy<CityRepository> _cityRepository;
     private readonly Lazy<CountryRepository> _countryRepository;
     private readonly Lazy<HotelRepository> _hotelRepository;
@@ -23,16 +22,15 @@ internal sealed class UnitOfWork : IUnitOfWork, IDisposable
     public UnitOfWork(TourAgencyDbContext dbContext)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
-        _cityRepository = new Lazy<CityRepository>(() => new CityRepository(dbContext));
-        _countryRepository = new Lazy<CountryRepository>(() => new CountryRepository(dbContext));
-        _hotelRepository = new Lazy<HotelRepository>(() => new HotelRepository(dbContext));
-        _tourCityRepository = new Lazy<TourCityRepository>(() => new TourCityRepository(dbContext));
-        _touristRepository = new Lazy<TouristRepository>(() => new TouristRepository(dbContext));
-        _touristTourRepository = new Lazy<TouristTourRepository>(() => new TouristTourRepository(dbContext));
-        _tourRepository = new Lazy<TourRepository>(() => new TourRepository(dbContext));
-        _tourRepository = new Lazy<TourRepository>(() => new TourRepository(dbContext));
-        _extraServiceRepository = new Lazy<ExtraServiceRepository>(() => new ExtraServiceRepository(dbContext));
-        _tourExtraServiceRepository = new Lazy<TourExtraServiceRepository>(() => new TourExtraServiceRepository(dbContext));
+        _cityRepository = new Lazy<CityRepository>(() => new CityRepository(dbContext, _uowState));
+        _countryRepository = new Lazy<CountryRepository>(() => new CountryRepository(dbContext, _uowState));
+        _hotelRepository = new Lazy<HotelRepository>(() => new HotelRepository(dbContext, _uowState));
+        _tourCityRepository = new Lazy<TourCityRepository>(() => new TourCityRepository(dbContext, _uowState));
+        _touristRepository = new Lazy<TouristRepository>(() => new TouristRepository(dbContext, _uowState));
+        _touristTourRepository = new Lazy<TouristTourRepository>(() => new TouristTourRepository(dbContext, _uowState));
+        _tourRepository = new Lazy<TourRepository>(() => new TourRepository(dbContext, _uowState));
+        _extraServiceRepository = new Lazy<ExtraServiceRepository>(() => new ExtraServiceRepository(dbContext, _uowState));
+        _tourExtraServiceRepository = new Lazy<TourExtraServiceRepository>(() => new TourExtraServiceRepository(dbContext, _uowState));
     }
 
     private T GetRepository<T>(Lazy<T> repository) where T : class
@@ -102,17 +100,27 @@ internal sealed class UnitOfWork : IUnitOfWork, IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        if (_uowState.IsDisposed)
             return;
 
-        _transaction?.Dispose();
-        _transaction = null;
-        _disposed = true;
+        _uowState.MarkAsDisposed();
+
+        try
+        {
+            // tx.Commit()-მდე unitOfWork.Dispose()-ის შემთხვევაში
+            // ტრანზაქცია გაუქმდება, რა დროსაც შესაძლოა კავშირის ან სხვა შეცდომა წარმოიქმნას.
+            _transaction?.Dispose();
+        }
+        finally
+        {
+            // Dispose-ის წარუმატებლობის შემთხვევაშიც
+            // არ შევინარჩუნოთ გამოუყენებელი ტრანზაქციის რეფერენსი.
+            _transaction = null;
+        }
     }
 
     private void ThrowIfDisposed()
     {
-        if (_disposed)
-            throw new ObjectDisposedException(nameof(UnitOfWork));
+        _uowState.ThrowIfDisposed();
     }
 }

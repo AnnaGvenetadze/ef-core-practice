@@ -1,16 +1,20 @@
-﻿using Microsoft.EntityFrameworkCore;
-using TourAgency.Repositories.Interfaces;
+﻿using TourAgency.Repositories.Interfaces;
 
 namespace TourAgency.Repositories.UOF;
 
 public static class UnitOfWorkFactory
 {
-    public static IUnitOfWork Create(string connection)
+    public static IUnitOfWork Create(TourAgencyDbContext context)
     {
-        var option = new DbContextOptionsBuilder<TourAgencyDbContext>()
-            .UseSqlServer(connection)
-            .Options;
-
-        return new UnitOfWork(new TourAgencyDbContext(option));
+        return new UnitOfWork(context);
     }
 }
+
+/* --------- სარგებლობა:
+var devUow = UnitOfWorkFactory.Create(devConnectionString);
+var testUow = UnitOfWorkFactory.Create(testConnectionString); 
+
+var uow = UnitOfWorkFactory.Create(
+    connectionString,
+    DatabaseProvider.PostgreSql); -> დაემატება პროვაიდერიც თუ სხვადასხვა DBMS-ზე მუშაობა გვინდა
+--------- */
