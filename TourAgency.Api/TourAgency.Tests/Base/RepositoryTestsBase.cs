@@ -1,6 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using TourAgency.Repositories;
 using TourAgency.Repositories.Interfaces;
 using TourAgency.Repositories.Registrations;
@@ -14,11 +12,8 @@ public abstract class RepositoryTestsBase
     private ServiceProvider _serviceProvider = null!;
     private IServiceScope _scope = null!;
 
-    protected static readonly string ConnectionString = new ConfigurationBuilder()
-        .SetBasePath(AppContext.BaseDirectory)
-        .AddJsonFile("testsettings.json")
-        .Build()
-        .GetConnectionString("TourAgency")!;
+    protected static readonly string ConnectionString = TestConfiguration.ConnectionString;
+
     protected SeedData Seed = null!;
     protected IUnitOfWork UnitOfWork = null!;
 

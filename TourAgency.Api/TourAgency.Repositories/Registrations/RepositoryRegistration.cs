@@ -5,7 +5,7 @@ using TourAgency.Repositories.UOF;
 
 namespace TourAgency.Repositories.Registrations;
 
-public static class RepositoryRegistrations
+public static class RepositoryRegistration
 {
     public static IServiceCollection AddRepositories(
         this IServiceCollection services,
@@ -14,12 +14,16 @@ public static class RepositoryRegistrations
         services.AddDbContext<TourAgencyDbContext>(options =>
             options.UseSqlServer(connectionString));
 
-        // DI Container UnitOfWork-ის მოთხოვნისას გამოიძახებს ჩვენს Factory-ს,
-        // მიაწვდის შესაბამის DbContext-ს და დაბრუნებულ ობიექტს შეინახავს მიმდინარე Scope-ში.
         services.AddScoped<IUnitOfWork>(provider =>
-            UnitOfWorkFactory.Create(
-                provider.GetRequiredService<TourAgencyDbContext>()));
-
+            UnitOfWorkFactory.Create(provider.GetRequiredService<TourAgencyDbContext>()));
+        
         return services;
     }
 }
+
+/*
+     DI Container UnitOfWork-ის მოთხოვნისას გამოიძახებს ჩვენს Factory-ს,
+     მიაწვდის შესაბამის DbContext-ს და დაბრუნებულ ობიექტს შეინახავს
+     მიმდინარე Scope-ში. თუ  TourAgencyDbContext უკვე შექმნილია, აბრუნებს არსებულ ობიექტს.
+     თუ ჯერ არ არის შექმნილი, ქმნის ახალს.
+*/

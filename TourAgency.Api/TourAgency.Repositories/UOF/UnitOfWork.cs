@@ -55,6 +55,8 @@ internal sealed class UnitOfWork : IUnitOfWork, IDisposable
         return _dbContext.SaveChanges();
     }
 
+    // ef core საერთო DbContext-ის საშუალებით მართავს მიმდინარე ტრანზაქციას (ავტომ. უკავშირებს sql ბრძანებებს),
+    // ამიტომ Repository-ებისთვის მისი ცალკე გადაცემა საჭირო არ არის. დაპერში კონტექსტი არაა, რეპოს უნდა გადავცეთ საჭირო ტრანზაქციის რეფ.
     public void BeginTransaction()
     {
         ThrowIfDisposed();
