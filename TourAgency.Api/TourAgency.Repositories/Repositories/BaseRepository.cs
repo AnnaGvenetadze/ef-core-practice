@@ -7,47 +7,49 @@ namespace TourAgency.Repositories.Repositories;
 
 internal abstract class BaseRepository<T> : IBaseRepositories<T> where T : class
 {
-    private readonly TourAgencyDbContext _dbContext;
+    private readonly DbSet<T> _dbSet;
     private readonly UnitOfWorkState _uowState;
 
     public BaseRepository(TourAgencyDbContext context, UnitOfWorkState state)
     {
-        _dbContext = context ?? throw new ArgumentNullException(nameof(context));
+        ArgumentNullException.ThrowIfNull(context);
         _uowState = state ?? throw new ArgumentNullException(nameof(state));
+    
+        _uowState.ThrowIfDisposed();
+    
+        _dbSet = context.Set<T>();
     }
 
-    // რეპო სთეითის შეუმოწმებლად რომ არ ამუშავდეს
-    protected TourAgencyDbContext Context
+    
+// რეპო სთეითის შეუმოწმებლად რომ არ ამუშავდეს
+    protected DbSet<T> DbSet
     {
         get
         {
             _uowState.ThrowIfDisposed();
-            return _dbContext;
+            return _dbSet;
         }
     }
-
-
-    protected DbSet<T> _dbSet => Context.Set<T>();
 
 
     public virtual T GetById(object id)
     {
         ArgumentNullException.ThrowIfNull(id);
 
-        return _dbSet.Find(id)
+        return DbSet.Find(id)
             ?? throw new KeyNotFoundException($"{typeof(T).Name} with id '{id}' was not found.");
     }
 
 
     public virtual IEnumerable<T> GetAll()
     {
-       return _dbSet.AsNoTracking().ToList();
+       return DbSet.AsNoTracking().ToList();
     }
 
 
     public virtual IEnumerable<T> Search(Expression<Func<T, bool>> predicate)
     {
-        return _dbSet.AsNoTracking().Where(predicate).ToList();
+        return DbSet.AsNoTracking().Where(predicate).ToList();
     }
 
 
@@ -55,7 +57,7 @@ internal abstract class BaseRepository<T> : IBaseRepositories<T> where T : class
     {
         ArgumentNullException.ThrowIfNull(enitity);
 
-        _dbSet.Add(enitity);
+        DbSet.Add(enitity);
     }
 
 
@@ -63,7 +65,7 @@ internal abstract class BaseRepository<T> : IBaseRepositories<T> where T : class
     {
         ArgumentNullException.ThrowIfNull(enitity);
 
-        _dbSet.Update(enitity);
+        DbSet.Update(enitity);
     }
 
 
@@ -72,6 +74,6 @@ internal abstract class BaseRepository<T> : IBaseRepositories<T> where T : class
         ArgumentNullException.ThrowIfNull(id);
 
         var entity = GetById(id);
-        _dbSet.Remove(entity);
+        DbSet.Remove(entity);
     }
 }
