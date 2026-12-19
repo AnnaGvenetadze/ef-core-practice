@@ -102,6 +102,12 @@ internal sealed class UnitOfWork : IUnitOfWork, IDisposable
 
     public void Dispose()
     {
+        Dispose(true);
+        GC.SuppressFinalize(this); // tells the GC to skip the finalizer ~UnitOfWork() since cleanup is already done, so GC deletes it from RAM on 1st cycle
+    }
+    
+    protected void Dispose(bool disposing)
+    {
         if (_uowState.IsDisposed)
             return;
 
