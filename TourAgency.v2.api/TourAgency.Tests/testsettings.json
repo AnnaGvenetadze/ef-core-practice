@@ -1,5 +1,5 @@
 {
   "ConnectionStrings": {
-    "TourAgency": "Server=DESKTOP-RA14EMS\\SQLSERVER;Database=TourAgencyTest;Trusted_Connection=True;TrustServerCertificate=True"
+    "TourAgency": "Server=.;Database=TourAgencyTest;Trusted_Connection=True;TrustServerCertificate=True"
   }
 }

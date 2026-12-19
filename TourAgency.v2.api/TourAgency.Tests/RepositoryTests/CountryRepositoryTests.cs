@@ -7,13 +7,24 @@ namespace TourAgency.Tests;
 public class CountryRepositoryTests : RepositoryTestsBase
 {
     [Test]
+    public void Insert_AfterUnitOfWorkDisposed_ShouldThrowObjectDisposedException()
+    {
+        // Arrange
+        var country = new Country { CountryName = "Georgia" };
+        var repository = UnitOfWork.CountryRepository;
+
+        UnitOfWork.Dispose();
+
+        // Act & Assert
+        Assert.Throws<ObjectDisposedException>(() =>
+            repository.Insert(country));
+    }
+
+    [Test]
     public void InsertTest_ShouldInsertValidData()
     {
 
         var country = new Country { CountryName = "Test" };
-        var repository = UnitOfWork.CountryRepository;
-        UnitOfWork.Dispose();
-        repository.Insert(country);
 
         UnitOfWork.BeginTransaction();
         try
