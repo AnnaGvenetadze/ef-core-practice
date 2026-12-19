@@ -30,7 +30,7 @@ internal abstract class BaseRepository<T> : IBaseRepositories<T>, IDisposable wh
 
     public virtual IEnumerable<T> GetAll()
     {
-       return DbSet.AsNoTracking().ToList();
+        return DbSet.AsNoTracking().ToList();
     }
 
     public virtual IEnumerable<T> Search(Expression<Func<T, bool>> predicate)
@@ -50,7 +50,7 @@ internal abstract class BaseRepository<T> : IBaseRepositories<T>, IDisposable wh
         ArgumentNullException.ThrowIfNull(entity);
 
         if (entity is IUpdatable item)
-            item.UpdateDate = DateTime.Now;
+            item.UpdateDate = DateTime.UtcNow;
 
         DbSet.Update(entity);
     }
@@ -64,7 +64,7 @@ internal abstract class BaseRepository<T> : IBaseRepositories<T>, IDisposable wh
         if (entity is ISoftDeletable item)
         {
             item.IsActive = false;
-            item.UpdateDate = DateTime.Now;
+            item.UpdateDate = DateTime.UtcNow;
         }
         else
         {
