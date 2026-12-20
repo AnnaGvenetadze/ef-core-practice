@@ -52,6 +52,64 @@ public class UnitOfWorkTests : RepositoryTestsBase
     }
 
     [Test]
+    public void CommitTest_ShouldUndoChangesAndDiscardPendingChangesWhenSavingFails()
+    {
+        var country = new Country { CountryName = "FailedCountry" };
+
+        var city = new City
+        {
+            CityName = "TestCity",
+            CountryId = -1
+        };
+
+        var secondCountry = new Country { CountryName = "ValidCountry" };
+
+        using (var uow = UnitOfWorkFactory.Create(ConnectionString))
+        {
+            uow.BeginTransaction();
+
+            uow.CountryRepository.Insert(country);
+            uow.SaveChanges();
+
+            uow.CityRepository.Insert(city);
+
+            Assert.Throws<DbUpdateException>(() => uow.Commit());
+
+            uow.BeginTransaction();
+
+            uow.CountryRepository.Insert(secondCountry);
+
+            uow.Commit();
+        }
+
+        using var ctx = CreateContext();
+
+        Assert.That(ctx.Set<Country>().Find(country.CountryId), Is.Null);
+        Assert.That(ctx.Set<Country>().Find(secondCountry.CountryId), Is.Not.Null);
+    }
+
+    [Test]
+    public void CommitTest_ShouldAllowNewTransaction()
+    {
+        using var uow = UnitOfWorkFactory.Create(ConnectionString);
+
+        uow.BeginTransaction();
+        uow.Commit();
+
+        Assert.DoesNotThrow(() => uow.BeginTransaction());
+
+        uow.Rollback();
+    }
+
+    [Test]
+    public void CommitTest_ShouldThrowWhenTransactionDoesNotExist()
+    {
+        using var uow = UnitOfWorkFactory.Create(ConnectionString);
+
+        Assert.Throws<InvalidOperationException>(() => uow.Commit());
+    }
+
+    [Test]
     public void RollbackTest_ShouldUndoChangesFromMultipleRepositories()
     {
         var country = new Country { CountryName = "TestCountry" };
@@ -84,88 +142,7 @@ public class UnitOfWorkTests : RepositoryTestsBase
     }
 
     [Test]
-    public void RollbackTest_ShouldUndoPreviousChangesWhenOperationFails()
-    {
-        var country = new Country { CountryName = "TestCountry" };
-
-        var city = new City
-        {
-            CityName = "TestCity",
-            CountryId = -1
-        };
-
-        using (var uow = UnitOfWorkFactory.Create(ConnectionString))
-        {
-            uow.BeginTransaction();
-
-            uow.CountryRepository.Insert(country);
-            uow.SaveChanges();
-
-            uow.CityRepository.Insert(city);
-
-            Assert.Throws<DbUpdateException>(() => uow.SaveChanges());
-
-            uow.Rollback();
-        }
-
-        using var ctx = CreateContext();
-
-        Assert.That(ctx.Set<Country>().Find(country.CountryId), Is.Null);
-    }
-
-    [Test]
-    public void CommitTest_ShouldUndoChangesWhenSavingFails()
-    {
-        var country = new Country { CountryName = "TestCountry" };
-
-        var city = new City
-        {
-            CityName = "TestCity",
-            CountryId = -1
-        };
-
-        using (var uow = UnitOfWorkFactory.Create(ConnectionString))
-        {
-            uow.BeginTransaction();
-
-            uow.CountryRepository.Insert(country);
-            uow.SaveChanges();
-
-            uow.CityRepository.Insert(city);
-
-            Assert.Throws<DbUpdateException>(() => uow.Commit());
-        }
-
-        using var ctx = CreateContext();
-
-        Assert.That(ctx.Set<Country>().Find(country.CountryId), Is.Null);
-    }
-
-    [Test]
-    public void RollbackTest_ShouldDiscardPendingChanges()
-    {
-        var country = new Country { CountryName = "RollbackPendingTest" };
-
-        using (var uow = UnitOfWorkFactory.Create(ConnectionString))
-        {
-            uow.BeginTransaction();
-
-            uow.CountryRepository.Insert(country);
-
-            uow.Rollback();
-
-            uow.SaveChanges();
-        }
-
-        using var ctx = CreateContext();
-
-        Assert.That(
-            ctx.Set<Country>().Any(c => c.CountryName == "RollbackPendingTest"),
-            Is.False);
-    }
-
-    [Test]
-    public void RollbackTest_ShouldAllowNewTransaction()
+    public void RollbackTest_ShouldDiscardPendingChangesAndAllowNewTransaction()
     {
         var firstCountry = new Country { CountryName = "FirstCountry" };
         var secondCountry = new Country { CountryName = "SecondCountry" };
@@ -175,7 +152,6 @@ public class UnitOfWorkTests : RepositoryTestsBase
             uow.BeginTransaction();
 
             uow.CountryRepository.Insert(firstCountry);
-            uow.SaveChanges();
 
             uow.Rollback();
 
@@ -188,21 +164,21 @@ public class UnitOfWorkTests : RepositoryTestsBase
 
         using var ctx = CreateContext();
 
-        Assert.That(ctx.Set<Country>().Find(firstCountry.CountryId), Is.Null);
-        Assert.That(ctx.Set<Country>().Find(secondCountry.CountryId), Is.Not.Null);
+        Assert.That(
+            ctx.Set<Country>().Any(c => c.CountryName == "FirstCountry"),
+            Is.False);
+
+        Assert.That(
+            ctx.Set<Country>().Find(secondCountry.CountryId),
+            Is.Not.Null);
     }
 
     [Test]
-    public void CommitTest_ShouldAllowNewTransaction()
+    public void RollbackTest_ShouldNotThrowWhenTransactionDoesNotExist()
     {
         using var uow = UnitOfWorkFactory.Create(ConnectionString);
 
-        uow.BeginTransaction();
-        uow.Commit();
-
-        Assert.DoesNotThrow(() => uow.BeginTransaction());
-
-        uow.Rollback();
+        Assert.DoesNotThrow(() => uow.Rollback());
     }
 
     [Test]
@@ -213,22 +189,6 @@ public class UnitOfWorkTests : RepositoryTestsBase
         uow.BeginTransaction();
 
         Assert.Throws<InvalidOperationException>(() => uow.BeginTransaction());
-    }
-
-    [Test]
-    public void CommitTest_ShouldThrowWhenTransactionDoesNotExist()
-    {
-        using var uow = UnitOfWorkFactory.Create(ConnectionString);
-
-        Assert.Throws<InvalidOperationException>(() => uow.Commit());
-    }
-
-    [Test]
-    public void RollbackTest_ShouldNotThrowWhenTransactionDoesNotExist()
-    {
-        using var uow = UnitOfWorkFactory.Create(ConnectionString);
-
-        Assert.DoesNotThrow(() => uow.Rollback());
     }
 
     [Test]
