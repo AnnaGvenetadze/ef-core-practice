@@ -60,8 +60,11 @@ internal sealed class UnitOfWork : IUnitOfWork
     public void BeginTransaction()
     {
         ThrowIfDisposed();
+
         if (_transaction != null)
+        {
             throw new InvalidOperationException("A transaction is already in progress.");
+        }
 
         _transaction = _dbContext.Database.BeginTransaction();
     }
@@ -76,6 +79,11 @@ internal sealed class UnitOfWork : IUnitOfWork
         {
             _dbContext.SaveChanges();
             _transaction.Commit();
+        }
+        catch
+        {
+            _dbContext.ChangeTracker.Clear();
+            throw;
         }
         finally
         {
@@ -93,6 +101,8 @@ internal sealed class UnitOfWork : IUnitOfWork
         _transaction.Rollback();
         _transaction.Dispose();
         _transaction = null;
+
+        _dbContext.ChangeTracker.Clear();
     }
 
     public void Dispose()
