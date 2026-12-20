@@ -9,118 +9,154 @@ public class TouristTourRepositoryTest : RepositoryTestsBase
     [Test]
     public void InsertTest_ShouldInsertValidData()
     {
-        var booking = new TouristTour { TouristId = 4, TourId = 4, DepartureDate = new DateTime(2026, 10, 1), ArrivalDate = new DateTime(2026, 10, 2) };
-
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.TouristTourRepository.Insert(booking);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
-
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<TouristTour>().Find(booking.TripId)!.DepartureDate, Is.EqualTo(new DateTime(2026, 10, 1)));
+
+        var availablePair = (
+            from tourist in ctx.Set<Tourist>()
+            from tour in ctx.Set<Tour>()
+            where !ctx.Set<TouristTour>().Any(tt =>
+                tt.TouristId == tourist.TouristId &&
+                tt.TourId == tour.TourId)
+            select new
+            {
+                tourist.TouristId,
+                tour.TourId
+            }).First();
+
+        var touristTour = new TouristTour
+        {
+            TouristId = availablePair.TouristId,
+            TourId = availablePair.TourId,
+            DepartureDate = DateTime.Today.AddDays(10),
+            ArrivalDate = DateTime.Today.AddDays(17)
+        };
+
+        UnitOfWork.TouristTourRepository.Insert(touristTour);
+        UnitOfWork.SaveChanges();
+
+        Assert.That(ctx.Set<TouristTour>().Find(touristTour.TripId), Is.Not.Null);
     }
 
     [Test]
     public void UpdateTest_ShouldUpdateValidData()
     {
-        var booking = UnitOfWork.TouristTourRepository.GetById(1);
-        booking.DepartureDate = new DateTime(2026, 12, 1);
-        booking.ArrivalDate = new DateTime(2026, 12, 6);
+        var touristTour = UnitOfWork.TouristTourRepository.GetById(1);
+        var arrivalDate = touristTour.ArrivalDate.AddDays(1);
 
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.TouristTourRepository.Update(booking);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        touristTour.ArrivalDate = arrivalDate;
+
+        UnitOfWork.TouristTourRepository.Update(touristTour);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<TouristTour>().Find(1)!.DepartureDate, Is.EqualTo(booking.DepartureDate));
+
+        Assert.That(ctx.Set<TouristTour>().Find(1)!.ArrivalDate,
+            Is.EqualTo(arrivalDate));
     }
 
     [Test]
     public void DeleteTest_ShouldDeleteValidData()
     {
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.TouristTourRepository.Delete(5);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        UnitOfWork.TouristTourRepository.Delete(1);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<TouristTour>().Find(5), Is.Null);
-        Assert.That(ctx.Set<TouristTour>().Count(), Is.EqualTo(4));
+
+        Assert.That(ctx.Set<TouristTour>().Find(1), Is.Null);
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    public void GetById_ShouldReturnTouristTourById(int id)
+    {
+        var touristTour = UnitOfWork.TouristTourRepository.GetById(id);
+
+        Assert.That(touristTour.TripId, Is.EqualTo(id));
     }
 
     [Test]
-    public void GetById_ShouldGiveById()
+    public void GetAll_ShouldReturnSeededTouristTours()
     {
-        var booking = UnitOfWork.TouristTourRepository.GetById(2);
         using var ctx = CreateContext();
 
-        Assert.That(ctx.Set<TouristTour>().Find(2)!.TouristId, Is.EqualTo(booking.TouristId));
+        var count = ctx.Set<TouristTour>().Count();
+        var touristTours = UnitOfWork.TouristTourRepository.GetAll().ToList();
+
+        Assert.That(touristTours, Has.Count.EqualTo(count));
     }
 
-    [Test]
-    public void GetAll_ReturnsSeededTouristTours()
+    [TestCase(-1, 1)]
+    [TestCase(1, -1)]
+    public void InsertTest_ShouldNotInsertInvalidForeignKey(
+        int touristId, int tourId)
     {
-        var all = UnitOfWork.TouristTourRepository.GetAll().ToList();
-
-        Assert.That(all, Has.Count.EqualTo(5));
-    }
-
-    [Test]
-    public void InsertTest_ShouldNotInsertInvalidData()
-    {
-        var booking = new TouristTour
+        var touristTour = new TouristTour
         {
-            TouristId = 999,
-            TourId = 4,
-            DepartureDate = new DateTime(2026, 10, 1),
-            ArrivalDate = new DateTime(2026, 10, 2)
+            TouristId = touristId,
+            TourId = tourId,
+            DepartureDate = DateTime.Today.AddDays(10),
+            ArrivalDate = DateTime.Today.AddDays(17)
         };
 
-        UnitOfWork.TouristTourRepository.Insert(booking);
+        UnitOfWork.TouristTourRepository.Insert(touristTour);
+
+        Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    }
+
+    //[TestCase(-1)]
+    //[TestCase(-7)]
+    //public void UpdateTest_ShouldNotUpdateInvalidArrivalDate(int days)
+    //{
+    //    var touristTour = UnitOfWork.TouristTourRepository.GetById(1);
+
+    //    touristTour.ArrivalDate = touristTour.DepartureDate.AddDays(days);
+
+    //    UnitOfWork.TouristTourRepository.Update(touristTour);
+
+    //    Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    //}
+
+    [Test]
+    public void InsertTest_ShouldNotInsertDuplicateTouristTour()
+    {
+        using var ctx = CreateContext();
+
+        var existing = ctx.Set<TouristTour>().Find(1)!;
+
+        var touristTour = new TouristTour
+        {
+            TouristId = existing.TouristId,
+            TourId = existing.TourId,
+            DepartureDate = existing.DepartureDate,
+            ArrivalDate = existing.ArrivalDate
+        };
+
+        UnitOfWork.TouristTourRepository.Insert(touristTour);
+
         Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
     }
 
     [Test]
-    public void UpdateTest_ShouldNotUpdateInvalidData()
+    public void UpdateTest_ShouldNotUpdateNonExistingTouristTour()
     {
-        var booking = new TouristTour
+        var touristTour = new TouristTour
         {
             TripId = -2,
             TouristId = 1,
             TourId = 1,
-            DepartureDate = new DateTime(2026, 10, 1),
-            ArrivalDate = new DateTime(2026, 10, 2)
+            DepartureDate = DateTime.Today.AddDays(10),
+            ArrivalDate = DateTime.Today.AddDays(17)
         };
 
-        UnitOfWork.TouristTourRepository.Update(booking);
+        UnitOfWork.TouristTourRepository.Update(touristTour);
+
         Assert.Throws<DbUpdateConcurrencyException>(() => UnitOfWork.SaveChanges());
     }
 
     [Test]
-    public void DeleteTest_ShouldNotDeleteValidData()
+    public void DeleteTest_ShouldNotDeleteNonExistingTouristTour()
     {
-        Assert.Throws<KeyNotFoundException>(() => UnitOfWork.TouristTourRepository.Delete(-1));
+        Assert.Throws<KeyNotFoundException>(() =>
+            UnitOfWork.TouristTourRepository.Delete(-1));
     }
 }

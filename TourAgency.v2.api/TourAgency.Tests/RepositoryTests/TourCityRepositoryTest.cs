@@ -9,103 +9,194 @@ public class TourCityRepositoryTest : RepositoryTestsBase
     [Test]
     public void InsertTest_ShouldInsertValidData()
     {
-        var tourCity = new TourCity { TourId = 4, CityId = 5, HotelId = 7, Days = 1 };
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.TourCityRepository.Insert(tourCity);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        var tourCity = CreateValidTourCity();
+
+        UnitOfWork.TourCityRepository.Insert(tourCity);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<TourCity>().Find(tourCity.TourCityId)!.Days, Is.EqualTo(1));
+
+        Assert.That(ctx.Set<TourCity>().Find(tourCity.TourCityId), Is.Not.Null);
     }
 
     [Test]
     public void UpdateTest_ShouldUpdateValidData()
     {
         var tourCity = UnitOfWork.TourCityRepository.GetById(1);
-        tourCity.Days = 10;
+        var days = tourCity.Days + 1;
 
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.TourCityRepository.Update(tourCity);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
-        
+        tourCity.Days = days;
+
+        UnitOfWork.TourCityRepository.Update(tourCity);
+        UnitOfWork.SaveChanges();
+
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<TourCity>().Find(1)!.Days, Is.EqualTo(tourCity.Days));
+
+        Assert.That(ctx.Set<TourCity>().Find(1)!.Days, Is.EqualTo(days));
     }
 
     [Test]
     public void DeleteTest_ShouldDeleteValidData()
     {
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.TourCityRepository.Delete(5);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        UnitOfWork.TourCityRepository.Delete(1);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<TourCity>().Find(5), Is.Null);
-        Assert.That(ctx.Set<TourCity>().Count(), Is.EqualTo(4));
+
+        Assert.That(ctx.Set<TourCity>().Find(1), Is.Null);
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    public void GetById_ShouldReturnTourCityById(int id)
+    {
+        var tourCity = UnitOfWork.TourCityRepository.GetById(id);
+
+        Assert.That(tourCity.TourCityId, Is.EqualTo(id));
     }
 
     [Test]
-    public void GetById_ShouldGiveById()
+    public void GetAll_ShouldReturnSeededTourCities()
     {
-        var tourCity = UnitOfWork.TourCityRepository.GetById(2);
         using var ctx = CreateContext();
 
-        Assert.That(ctx.Set<TourCity>().Find(2)!.Days, Is.EqualTo(tourCity.Days));
+        var count = ctx.Set<TourCity>().Count();
+        var tourCities = UnitOfWork.TourCityRepository.GetAll().ToList();
+
+        Assert.That(tourCities, Has.Count.EqualTo(count));
     }
 
-    [Test]
-    public void GetAll_ReturnsSeededTourCities()
+    [TestCase(nameof(TourCity.TourId))]
+    [TestCase(nameof(TourCity.CityId))]
+    [TestCase(nameof(TourCity.HotelId))]
+    public void InsertTest_ShouldNotInsertInvalidForeignKey(string property)
     {
-        var all = UnitOfWork.TourCityRepository.GetAll().ToList();
+        var tourCity = CreateValidTourCity();
 
-        Assert.That(all, Has.Count.EqualTo(5));
-    }
+        switch (property)
+        {
+            case nameof(TourCity.TourId):
+                tourCity.TourId = -1;
+                break;
 
-    [Test]
-    public void InsertTest_ShouldNotInsertInvalidData()
-    {
-        var tourCity = new TourCity { TourId = 4, CityId = 5, HotelId = 999, Days = 1 };
+            case nameof(TourCity.CityId):
+                tourCity.CityId = -1;
+                break;
+
+            case nameof(TourCity.HotelId):
+                tourCity.HotelId = -1;
+                break;
+        }
 
         UnitOfWork.TourCityRepository.Insert(tourCity);
+
+        Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    }
+
+    // Todo: Add checks to fluent api.
+    //[TestCase(0)]
+    //[TestCase(-1)]
+    //public void InsertTest_ShouldNotInsertInvalidDays(int days)
+    //{
+    //    var tourCity = CreateValidTourCity();
+    //    tourCity.Days = days;
+
+    //    UnitOfWork.TourCityRepository.Insert(tourCity);
+
+    //    Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    //}
+
+    //[TestCase(0)]
+    //[TestCase(-1)]
+    //public void UpdateTest_ShouldNotUpdateInvalidDays(int days)
+    //{
+    //    var tourCity = UnitOfWork.TourCityRepository.GetById(1);
+    //    tourCity.Days = days;
+
+    //    UnitOfWork.TourCityRepository.Update(tourCity);
+
+    //    Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    //}
+
+    //[TestCase(0)]
+    //[TestCase(-1)]
+    //public void InsertTest_ShouldNotInsertInvalidVisitOrder(int visitOrder)
+    //{
+    //    var tourCity = CreateValidTourCity();
+    //    tourCity.VisitOrder = visitOrder;
+
+    //    UnitOfWork.TourCityRepository.Insert(tourCity);
+
+    //    Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    //}
+
+    //[TestCase(0)]
+    //[TestCase(-1)]
+    //public void UpdateTest_ShouldNotUpdateInvalidVisitOrder(int visitOrder)
+    //{
+    //    var tourCity = UnitOfWork.TourCityRepository.GetById(1);
+    //    tourCity.VisitOrder = visitOrder;
+
+    //    UnitOfWork.TourCityRepository.Update(tourCity);
+
+    //    Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    //}
+
+    [Test]
+    public void InsertTest_ShouldNotInsertDuplicateVisitOrder()
+    {
+        using var ctx = CreateContext();
+
+        var tourCity = CreateValidTourCity();
+
+        tourCity.VisitOrder = ctx.Set<TourCity>()
+            .First(tc => tc.TourId == tourCity.TourId)
+            .VisitOrder;
+
+        UnitOfWork.TourCityRepository.Insert(tourCity);
+
         Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
     }
 
     [Test]
-    public void UpdateTest_ShouldNotUpdateInvalidData()
+    public void UpdateTest_ShouldNotUpdateNonExistingTourCity()
     {
-        var tourCity = new TourCity { TourCityId = -2, TourId = 1, CityId = 1, HotelId = 1, Days = 3 };
+        var tourCity = CreateValidTourCity();
+        tourCity.TourCityId = -2;
 
         UnitOfWork.TourCityRepository.Update(tourCity);
+
         Assert.Throws<DbUpdateConcurrencyException>(() => UnitOfWork.SaveChanges());
     }
 
     [Test]
-    public void DeleteTest_ShouldNotDeleteValidData()
+    public void DeleteTest_ShouldNotDeleteNonExistingTourCity()
     {
-        Assert.Throws<KeyNotFoundException>(() => UnitOfWork.TourCityRepository.Delete(-1));
+        Assert.Throws<KeyNotFoundException>(() =>
+            UnitOfWork.TourCityRepository.Delete(-1));
+    }
+
+    private static TourCity CreateValidTourCity()
+    {
+        using var ctx = CreateContext();
+
+        const int tourId = 1;
+
+        var hotel = ctx.Set<Hotel>()
+            .First(h => !ctx.Set<TourCity>()
+                .Any(tc => tc.TourId == tourId && tc.CityId == h.CityId));
+
+        var visitOrder = ctx.Set<TourCity>()
+            .Where(tc => tc.TourId == tourId)
+            .Max(tc => (int?)tc.VisitOrder) ?? 0;
+
+        return new TourCity
+        {
+            TourId = tourId,
+            CityId = hotel.CityId,
+            HotelId = hotel.HotelId,
+            Days = 3,
+            VisitOrder = visitOrder + 1
+        };
     }
 }

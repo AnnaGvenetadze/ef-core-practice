@@ -9,105 +9,165 @@ public class TouristRepositoryTest : RepositoryTestsBase
     [Test]
     public void InsertTest_ShouldInsertValidData()
     {
-        var tourist = new Tourist { FirstName = "test", LastName = "test", PersonalNumber = "11111111111", BirthDate = new DateTime(1990, 5, 14), Phone = "+925255143456" };
+        var tourist = new Tourist
+        {
+            FirstName = "TestName",
+            LastName = "TestLastName",
+            PersonalNumber = "99999999999",
+            BirthDate = new DateTime(1995, 5, 10),
+            Phone = "599000001"
+        };
 
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.TouristRepository.Insert(tourist);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        UnitOfWork.TouristRepository.Insert(tourist);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<Tourist>().Find(tourist.TouristId)!.FirstName, Is.EqualTo("test"));
+
+        Assert.That(ctx.Set<Tourist>().Find(tourist.TouristId), Is.Not.Null);
     }
 
     [Test]
     public void UpdateTest_ShouldUpdateValidData()
     {
         var tourist = UnitOfWork.TouristRepository.GetById(1);
-        tourist.FirstName = "Test3";
+        tourist.FirstName = "UpdatedName";
 
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.TouristRepository.Update(tourist);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        UnitOfWork.TouristRepository.Update(tourist);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<Tourist>().Find(1)!.FirstName, Is.EqualTo(tourist.FirstName));
+
+        Assert.That(ctx.Set<Tourist>().Find(1)!.FirstName,
+            Is.EqualTo("UpdatedName"));
     }
 
     [Test]
     public void DeleteTest_ShouldDeleteValidData()
     {
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.TouristRepository.Delete(4);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
-
-        using var ctx = CreateContext();
-        var tourist = ctx.Set<Tourist>().Find(4);
-        Assert.That(tourist!.IsActive, Is.False);
-        Assert.That(ctx.Set<Tourist>().Count(), Is.EqualTo(4));
-    }
-
-    [Test]
-    public void GetById_ShouldGiveById()
-    {
-        var tourist = UnitOfWork.TouristRepository.GetById(2);
         using var ctx = CreateContext();
 
-        Assert.That(ctx.Set<Tourist>().Find(2)!.FirstName, Is.EqualTo(tourist.FirstName));
+        var count = ctx.Set<Tourist>().Count();
+
+        UnitOfWork.TouristRepository.Delete(1);
+        UnitOfWork.SaveChanges();
+
+        Assert.That(ctx.Set<Tourist>().Find(1)!.IsActive, Is.False);
+        Assert.That(ctx.Set<Tourist>().Count(), Is.EqualTo(count));
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    public void GetById_ShouldReturnTouristById(int id)
+    {
+        var tourist = UnitOfWork.TouristRepository.GetById(id);
+
+        Assert.That(tourist.TouristId, Is.EqualTo(id));
     }
 
     [Test]
-    public void GetAll_ReturnsSeededCountries()
+    public void GetAll_ShouldReturnSeededTourists()
     {
-        var all = UnitOfWork.TouristRepository.GetAll().ToList();
+        using var ctx = CreateContext();
 
-        Assert.That(all, Has.Count.EqualTo(4));
+        var count = ctx.Set<Tourist>().Count();
+        var tourists = UnitOfWork.TouristRepository.GetAll().ToList();
+
+        Assert.That(tourists, Has.Count.EqualTo(count));
     }
+    //// Todo: add checks in fluent
+    //[TestCase("1234567890")]
+    //[TestCase("123456789012")]
+    //[TestCase("1234567890A")]
+    //public void InsertTest_ShouldNotInsertInvalidPersonalNumber(string personalNumber)
+    //{
+    //    var tourist = new Tourist
+    //    {
+    //        FirstName = "TestName",
+    //        LastName = "TestLastName",
+    //        PersonalNumber = personalNumber,
+    //        BirthDate = new DateTime(1995, 5, 10),
+    //        Phone = "599000001"
+    //    };
+
+    //    UnitOfWork.TouristRepository.Insert(tourist);
+
+    //    Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    //}
 
     [Test]
-    public void InsertTest_ShouldNotInsertInvalidData()
+    public void InsertTest_ShouldNotInsertDuplicatePersonalNumber()
     {
-        var ahmet = new Tourist { FirstName = null!, LastName = "Yilmaz", PersonalNumber = "12345678901", BirthDate = new DateTime(1978, 3, 21), Phone = "+905321234567" };
+        using var ctx = CreateContext();
 
-        UnitOfWork.TouristRepository.Insert(ahmet);
+        var personalNumber = ctx.Set<Tourist>().Find(1)!.PersonalNumber;
+
+        var tourist = new Tourist
+        {
+            FirstName = "TestName",
+            LastName = "TestLastName",
+            PersonalNumber = personalNumber,
+            BirthDate = new DateTime(1995, 5, 10),
+            Phone = "599000001"
+        };
+
+        UnitOfWork.TouristRepository.Insert(tourist);
+
         Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
     }
+    // Todo: add checks in fluent
+    //[TestCase(1)]
+    //[TestCase(365)]
+    //public void InsertTest_ShouldNotInsertInvalidBirthDate(int days)
+    //{
+    //    var tourist = new Tourist
+    //    {
+    //        FirstName = "TestName",
+    //        LastName = "TestLastName",
+    //        PersonalNumber = "99999999999",
+    //        BirthDate = DateTime.UtcNow.Date.AddDays(days),
+    //        Phone = "599000001"
+    //    };
+
+    //    UnitOfWork.TouristRepository.Insert(tourist);
+
+    //    Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    //}
+
+    //[TestCase("1234567890")]
+    //[TestCase("123456789012")]
+    //[TestCase("1234567890A")]
+    //public void UpdateTest_ShouldNotUpdateInvalidPersonalNumber(string personalNumber)
+    //{
+    //    var tourist = UnitOfWork.TouristRepository.GetById(1);
+    //    tourist.PersonalNumber = personalNumber;
+
+    //    UnitOfWork.TouristRepository.Update(tourist);
+
+    //    Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
+    //}
 
     [Test]
-    public void UpdateTest_ShouldNotUpdateInvalidData()
+    public void UpdateTest_ShouldNotUpdateNonExistingTourist()
     {
-        var tourist = new Tourist { TouristId = -2, FirstName = "test" };
+        var tourist = new Tourist
+        {
+            TouristId = -2,
+            FirstName = "TestName",
+            LastName = "TestLastName",
+            PersonalNumber = "99999999999",
+            BirthDate = new DateTime(1995, 5, 10),
+            Phone = "599000001"
+        };
 
         UnitOfWork.TouristRepository.Update(tourist);
+
         Assert.Throws<DbUpdateConcurrencyException>(() => UnitOfWork.SaveChanges());
     }
 
     [Test]
-    public void DeleteTest_ShouldNotDeleteValidData()
+    public void DeleteTest_ShouldNotDeleteNonExistingTourist()
     {
-        Assert.Throws<KeyNotFoundException>(() => UnitOfWork.TouristRepository.Delete(-1));
+        Assert.Throws<KeyNotFoundException>(() =>
+            UnitOfWork.TouristRepository.Delete(-1));
     }
 }

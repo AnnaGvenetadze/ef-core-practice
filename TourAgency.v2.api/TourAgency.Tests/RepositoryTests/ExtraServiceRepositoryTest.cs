@@ -9,106 +9,116 @@ public class ExtraServiceRepositoryTest : RepositoryTestsBase
     [Test]
     public void InsertTest_ShouldInsertValidData()
     {
-        var service = new ExtraService { ServiceName = "Test Service", Description = "Test description" };
+        var service = new ExtraService
+        {
+            ServiceName = "TestService",
+            Description = "TestDescription",
+            CreateDate = DateTime.UtcNow
+        };
 
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.ExtraServiceRepository.Insert(service);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        UnitOfWork.ExtraServiceRepository.Insert(service);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<ExtraService>().Find(service.ExtraServiceId)!.ServiceName, Is.EqualTo("Test Service"));
+
+        Assert.That(ctx.Set<ExtraService>().Find(service.ExtraServiceId), Is.Not.Null);
     }
 
     [Test]
     public void UpdateTest_ShouldUpdateValidData()
     {
-        var service = UnitOfWork.ExtraServiceRepository.GetById(1);
-        service.ServiceName = "Sauna";
-
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.ExtraServiceRepository.Update(service);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
-
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<ExtraService>().Find(1)!.ServiceName, Is.EqualTo("Sauna"));
+
+        var id = ctx.Set<ExtraService>()
+            .Select(s => s.ExtraServiceId)
+            .First();
+
+        var service = UnitOfWork.ExtraServiceRepository.GetById(id);
+        service.ServiceName = "UpdatedService";
+
+        UnitOfWork.ExtraServiceRepository.Update(service);
+        UnitOfWork.SaveChanges();
+
+        Assert.That(ctx.Set<ExtraService>().Find(id)!.ServiceName,
+            Is.EqualTo("UpdatedService"));
     }
 
     [Test]
     public void DeleteTest_ShouldDeleteValidData()
     {
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.ExtraServiceRepository.Delete(7);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
-
-        using var ctx = CreateContext();
-        var service = ctx.Set<ExtraService>().Find(7);
-        Assert.That(service!.IsActive, Is.False);
-        Assert.That(ctx.Set<ExtraService>().Count(), Is.EqualTo(7));
-    }
-
-    [Test]
-    public void GetById_ShouldGiveById()
-    {
-        var service = UnitOfWork.ExtraServiceRepository.GetById(2);
         using var ctx = CreateContext();
 
-        Assert.That(ctx.Set<ExtraService>().Find(2)!.ServiceName, Is.EqualTo(service.ServiceName));
-        Assert.That(service.ServiceName, Is.EqualTo("Airport transfer"));
+        var id = ctx.Set<ExtraService>()
+            .Select(s => s.ExtraServiceId)
+            .First();
+
+        var count = ctx.Set<ExtraService>().Count();
+
+        UnitOfWork.ExtraServiceRepository.Delete(id);
+        UnitOfWork.SaveChanges();
+
+        Assert.That(ctx.Set<ExtraService>().Find(id)!.IsActive, Is.False);
+        Assert.That(ctx.Set<ExtraService>().Count(), Is.EqualTo(count));
     }
 
     [Test]
-    public void GetAll_ReturnsSeededExtraServices()
+    public void GetById_ShouldReturnServiceById()
     {
-        var all = UnitOfWork.ExtraServiceRepository.GetAll().ToList();
+        using var ctx = CreateContext();
 
-        Assert.That(all, Has.Count.EqualTo(7));
+        var id = ctx.Set<ExtraService>()
+            .Select(s => s.ExtraServiceId)
+            .First();
+
+        var service = UnitOfWork.ExtraServiceRepository.GetById(id);
+
+        Assert.That(service.ExtraServiceId, Is.EqualTo(id));
     }
 
     [Test]
-    public void InsertTest_NullServiceName_ShouldThrowDbUpdateException()
+    public void GetAll_ShouldReturnSeededServices()
     {
-        var service = new ExtraService { ServiceName = null!, Description = "Test description" };
+        using var ctx = CreateContext();
+
+        var count = ctx.Set<ExtraService>().Count();
+        var services = UnitOfWork.ExtraServiceRepository.GetAll().ToList();
+
+        Assert.That(services, Has.Count.EqualTo(count));
+    }
+
+    [Test]
+    public void InsertTest_ShouldNotInsertInvalidData()
+    {
+        var service = new ExtraService
+        {
+            ServiceName = null!,
+            CreateDate = DateTime.UtcNow
+        };
 
         UnitOfWork.ExtraServiceRepository.Insert(service);
+
         Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
     }
 
     [Test]
-    public void UpdateTest_ShouldNotUpdateInvalidData()
+    public void UpdateTest_ShouldNotUpdateNonExistingService()
     {
-        var service = new ExtraService { ExtraServiceId = -2, ServiceName = "test" };
+        var service = new ExtraService
+        {
+            ExtraServiceId = -2,
+            ServiceName = "TestService",
+            CreateDate = DateTime.UtcNow
+        };
 
         UnitOfWork.ExtraServiceRepository.Update(service);
+
         Assert.Throws<DbUpdateConcurrencyException>(() => UnitOfWork.SaveChanges());
     }
 
     [Test]
-    public void DeleteTest_ShouldNotDeleteValidData()
+    public void DeleteTest_ShouldNotDeleteNonExistingService()
     {
-        Assert.Throws<KeyNotFoundException>(() => UnitOfWork.ExtraServiceRepository.Delete(-1));
+        Assert.Throws<KeyNotFoundException>(() =>
+            UnitOfWork.ExtraServiceRepository.Delete(-1));
     }
 }

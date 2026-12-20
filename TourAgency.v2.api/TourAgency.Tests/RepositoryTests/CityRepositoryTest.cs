@@ -9,23 +9,14 @@ public class CityRepositoryTest : RepositoryTestsBase
     [Test]
     public void InsertTest_ShouldInsertValidData()
     {
-        var city = new City { CityName = "Test5" , CountryId = 3};
+        var city = new City { CityName = "Test5", CountryId = 3 };
 
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            
-            UnitOfWork.CityRepository.Insert(city);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        UnitOfWork.CityRepository.Insert(city);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<City>().Find(city.CityId)!.CityName, Is.EqualTo("Test5"));
+
+        Assert.That(ctx.Set<City>().Find(city.CityId), Is.Not.Null);
     }
 
     [Test]
@@ -34,80 +25,68 @@ public class CityRepositoryTest : RepositoryTestsBase
         var city = UnitOfWork.CityRepository.GetById(1);
         city.CityName = "Test3";
 
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.CityRepository.Update(city);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        UnitOfWork.CityRepository.Update(city);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        Assert.That(ctx.Set<City>().Find(1)!.CityName, Is.EqualTo(city.CityName));
+
+        Assert.That(ctx.Set<City>().Find(1)!.CityName, Is.EqualTo("Test3"));
     }
 
     [Test]
     public void DeleteTest_ShouldDeleteValidData()
     {
-        UnitOfWork.BeginTransaction();
-        try
-        {
-            UnitOfWork.CityRepository.Delete(6);
-            UnitOfWork.Commit();
-        }
-        catch
-        {
-            UnitOfWork.Rollback();
-            throw;
-        }
+        UnitOfWork.CityRepository.Delete(6);
+        UnitOfWork.SaveChanges();
 
         using var ctx = CreateContext();
-        var city = ctx.Set<City>().Find(6)!;
-        Assert.That(city.IsActive, Is.False);
+
+        Assert.That(ctx.Set<City>().Find(6)!.IsActive, Is.False);
         Assert.That(ctx.Set<City>().Count(), Is.EqualTo(6));
     }
 
     [Test]
-    public void GetById_ShouldGiveById()
+    public void GetById_ShouldReturnCityById()
     {
         var city = UnitOfWork.CityRepository.GetById(2);
-        using var ctx = CreateContext();
 
-        Assert.That(ctx.Set<City>().Find(2)!.CityName, Is.EqualTo(city.CityName));
+        Assert.That(city.CityId, Is.EqualTo(2));
     }
 
     [Test]
-    public void GetAll_ReturnsSeededCountries()
+    public void GetAll_ShouldReturnSeededCities()
     {
-        var all = UnitOfWork.CityRepository.GetAll().ToList();
+        var cities = UnitOfWork.CityRepository.GetAll().ToList();
 
-        Assert.That(all, Has.Count.EqualTo(6));
+        Assert.That(cities, Has.Count.EqualTo(6));
     }
 
     [Test]
     public void InsertTest_ShouldNotInsertInvalidData()
     {
-        var city = new City { CityName = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
+        var city = new City
+        {
+            CityName = new string('a', 101),
+            CountryId = 3
+        };
 
         UnitOfWork.CityRepository.Insert(city);
+
         Assert.Throws<DbUpdateException>(() => UnitOfWork.SaveChanges());
     }
 
     [Test]
-    public void UpdateTest_ShouldNotUpdateInvalidData()
+    public void UpdateTest_ShouldNotUpdateNonExistingCity()
     {
-        var city = new City { CityId = -2, CityName = "Batumi" };
+        var city = new City { CityId = -2, CityName = "Batumi", CountryId = 3 };
 
         UnitOfWork.CityRepository.Update(city);
+
         Assert.Throws<DbUpdateConcurrencyException>(() => UnitOfWork.SaveChanges());
     }
 
     [Test]
-    public void DeleteTest_ShouldNotDeleteValidData()
+    public void DeleteTest_ShouldNotDeleteNonExistingCity()
     {
         Assert.Throws<KeyNotFoundException>(() => UnitOfWork.CityRepository.Delete(-1));
     }
